@@ -97,7 +97,6 @@ find %{buildroot} -type f -name .packlist -delete
 * Fri Dec 04 2026 Matthew Sakai <msakai@redhat.com> - 1.0-42
 - Remove redhat-lsb in favor of our own package.
 
-%changelog
 * Mon Nov 30 2026 Matthew Sakai <msakai@redhat.com> - 1.0-41
 - Add Fedora 45 support
 

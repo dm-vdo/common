@@ -1,7 +1,7 @@
 %define         base_name Permabit-Core
 Name:           perl-%{base_name}
 Version:        1.03
-Release:        58%{?dist}
+Release:        59%{?dist}
 Summary:        Permabit Core Perl libs
 License:        GPL2+
 URL:            https://github.com/dm-vdo/common
@@ -304,11 +304,7 @@ This package contains the Permabit Perl RemoteMachine module.
 
 %package -n perl-Permabit-RSVP
 Summary:        Permabit RSVP Perl Module
-%if 0%{?rhel} && 0%{?rhel} >= 9
 Requires:       python3-pbit-lsb-release
-%else
-Requires:       redhat-lsb
-%endif
 
 %description -n perl-Permabit-RSVP
 This package contains the Permabit Perl RSVP modules.
@@ -430,6 +426,9 @@ find %{buildroot} -type f -name .packlist -delete
 %{__install} -m 644 -D lib/Permabit/ConfiguredFactory.yaml $RPM_BUILD_ROOT/%{_sysconfdir}/permabit/perl.yaml
 
 %changelog
+* Fri Dec 04 2026 Matthew Sakai <msakai@redhat.com> - 1.03-59
+- Remove redhat-lsb in favor of our own package.
+
 * Mon Nov 30 2026 Matthew Sakai <msakai@redhat.com> - 1.03-58
 - Add Fedora 45 support
 

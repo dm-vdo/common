@@ -1,7 +1,7 @@
 %define         base_name Permabit-checkServer
 Name:           perl-%{base_name}
 Version:        1.0
-Release:        41%{?dist}
+Release:        42%{?dist}
 Summary:        Permabit checkServer utility
 License:        GPL2+
 URL:            https://github.com/dm-vdo/common
@@ -40,11 +40,7 @@ BuildRequires:  perl(Test::Pod) >= 1.00
 # Dependencies
 Requires:       perl(:MODULE_COMPAT_%(eval "`perl -V:version`"; echo $version))
 Requires:       perl-Permabit-Triage >= 1.02-21
-%if 0%{?rhel} && 0%{?rhel} >= 9
 Requires:       python3-pbit-lsb-release
-%else
-Requires:       redhat-lsb
-%endif
 Requires:       scam
 
 %description
@@ -96,6 +92,10 @@ cd packaging/perl-Permabit-checkServer
 make pure_install DESTDIR=%{buildroot}
 find %{buildroot} -type f -name .packlist -delete
 %{_fixperms} -c %{buildroot}
+
+%changelog
+* Fri Dec 04 2026 Matthew Sakai <msakai@redhat.com> - 1.0-42
+- Remove redhat-lsb in favor of our own package.
 
 %changelog
 * Mon Nov 30 2026 Matthew Sakai <msakai@redhat.com> - 1.0-41

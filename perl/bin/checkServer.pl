@@ -244,7 +244,7 @@ if (isAlbireo()) {
   } elsif (isFortyFour()) {
     $CURRENT_KERNELS = '(6|7).*.fc44.x86_64';
   } elsif (isFortyFive()) {
-    $CURRENT_KERNELS = '7.*.fc44.x86_64';
+    $CURRENT_KERNELS = '7.*.fc45.x86_64';
   } elsif (isRawhide()) {
     # Since Fedora Rawhide's kernel changes so frequently
     # we can only check basic formatting.

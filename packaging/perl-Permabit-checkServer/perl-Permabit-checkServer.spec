@@ -1,7 +1,7 @@
 %define         base_name Permabit-checkServer
 Name:           perl-%{base_name}
 Version:        1.0
-Release:        42%{?dist}
+Release:        43%{?dist}
 Summary:        Permabit checkServer utility
 License:        GPL2+
 URL:            https://github.com/dm-vdo/common
@@ -94,6 +94,9 @@ find %{buildroot} -type f -name .packlist -delete
 %{_fixperms} -c %{buildroot}
 
 %changelog
+* Wed Dec 09 2026 Matthew Sakai <msakai@redhat.com> - 1.0-43
+- Fix Fedora 45 kernel version check.
+
 * Fri Dec 04 2026 Matthew Sakai <msakai@redhat.com> - 1.0-42
 - Remove redhat-lsb in favor of our own package.
 

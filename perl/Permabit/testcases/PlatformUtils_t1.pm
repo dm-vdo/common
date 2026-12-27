@@ -10,6 +10,7 @@ use warnings FATAL => qw(all);
 use English qw(-no_match_vars);
 use File::Path qw(mkpath);
 use File::Temp;
+use IO::File;
 
 use Permabit::Assertions qw(
   assertEq
@@ -35,7 +36,7 @@ use Permabit::PlatformUtils qw(
   isWheezy
   isWindows
 );
-use Permabit::SystemUtils qw(machineType);
+use Permabit::SystemUtils qw(assertQuietCommand machineType);
 
 use base qw(Permabit::Testcase);
 
@@ -51,6 +52,38 @@ my $LSB_RELEASE_OUTPUTS = {
   redHat  => "Distributor ID: RedHatEnterpriseServer\nRelease: 6.6\n"
              . "Codename: Santiago\n",
   sles    => "Distributor ID: SUSE LINUX\nRelease: 11\nCodename: n/a\n",
+};
+
+# A map from RSVP class to the release files of a distro, and the distributor
+# ID, release and codename to get from them. The first line is redhat-release,
+# which can be missing, and the others are os-release.
+my $RELEASE_FILES = {
+  CENTOS8  => [qq(CentOS Linux release 8.4.2105\nNAME="CentOS Linux"\n)
+               . qq(VERSION="8"\nVERSION_ID="8"\n), "CentOS", "8", "n/a"],
+  RHEL7    => [qq(Red Hat Enterprise Linux Server release 7.9 (Maipo)\n)
+               . qq(NAME="Red Hat Enterprise Linux Server"\nVERSION_ID=7.9\n),
+               "RedHatEnterpriseServer", "7.9", "Maipo"],
+  # This one has all of the syntax in os-release(5).
+  RHEL9    => [qq(\n# NAME=x\n\nNAME='Red Hat Enterprise Linux'\n)
+               . qq(VERSION="9.9 (\\\$Plow)"\nVERSION_ID=9.9\n#VERSION_ID=1\n),
+               "RedHatEnterprise", "9.9", '$Plow'],
+  RHEL10   => [qq(Red Hat Enterprise Linux release 10.3 (Coughlan)\n)
+               . qq(NAME="Red Hat Enterprise Linux"\nVERSION_ID="10.3"\n),
+               "RedHatEnterprise", "10.3", "Coughlan"],
+  FEDORA42 => [qq(Fedora release 42 (Adams)\nNAME="Fedora Linux"\n)
+               . qq(VERSION="42 (Server Edition)"\nVERSION_ID=42\n)
+               . qq(VERSION_CODENAME=""\n), "Fedora", "42", "Adams"],
+  FEDORA45 => [qq(Fedora release 45 (Forty Five)\nNAME="Fedora Linux"\n)
+               . qq(VERSION="45 (Server Edition)"\nVERSION_ID=45\n)
+               . qq(VERSION_CODENAME=""\n), "Fedora", "45", "FortyFive"],
+  RAWHIDE  => [qq(Fedora release 46 (Rawhide)\nNAME="Fedora Linux"\n)
+               . qq(VERSION="46 (Server Edition Prerelease)"\nVERSION_ID=46\n)
+               . qq(VERSION_CODENAME=""\n), "Fedora", "46", "Rawhide"],
+  JESSIE   => [qq(\nNAME="Debian GNU/Linux"\nVERSION="8 (jessie)"\n)
+               . qq(VERSION_ID="8"\n), "Debian", "8", "jessie"],
+  XENIAL   => [qq(\nNAME="Ubuntu"\nVERSION="16.04.7 LTS (Xenial Xerus)"\n)
+               . qq(VERSION_ID="16.04"\nVERSION_CODENAME=xenial\n),
+               "Ubuntu", "16.04", "xenial"],
 };
 
 my $MACHINE_TYPE_OUTPUTS = {
@@ -166,6 +199,51 @@ sub testGetClocksource {
 sub testLSBRelease {
   my ($self) = assertNumArgs(1, @_);
   assertRegexpMatches(qr/\S+/, getDistroInfo());
+}
+
+######################################################################
+# Test _getLsbRelease on this machine, and with the files of other distros.
+##
+sub testGetLsbRelease {
+  my ($self) = assertNumArgs(1, @_);
+  my $lsb = $self->{_getLsbRelease}->("localhost");
+  assertRegexpMatches(qr/^\w/, $lsb->{"Distributor ID"});
+
+  my $lsbRelease = "false";
+  my $root = File::Temp->newdir();
+  mkpath(["$root/etc", "$root/usr/lib"]);
+  no warnings "redefine";
+  local *Permabit::PlatformUtils::_getLsbRelease = $self->{_getLsbRelease};
+  local *Permabit::PlatformUtils::assertQuietCommand = sub {
+    my ($host, $command) = assertNumArgs(2, @_);
+    $command =~ s/lsb_release -irc/$lsbRelease/;
+    $command =~ s{/(etc|usr)/}{$root/$1/}g;
+    return assertQuietCommand("localhost", $command);
+  };
+  local *Permabit::PlatformUtils::assertCommand
+    = sub { return { stdout => "7.1.3-300.fc45.x86_64\n" } };
+
+  foreach my $class (keys(%{$RELEASE_FILES})) {
+    my ($files, @expected) = @{$RELEASE_FILES->{$class}};
+    my ($redHatRelease, $osRelease) = split(/^/, $files, 2);
+    unlink("$root/etc/redhat-release");
+    if ($redHatRelease ne "\n") {
+      IO::File->new("$root/etc/redhat-release", "w")->print($redHatRelease);
+    }
+    # The file in /etc has precedence over that of the previous distro.
+    foreach my $dir ("etc", "usr/lib") {
+      IO::File->new("$root/$dir/os-release", "w")->print($osRelease);
+      $lsb = Permabit::PlatformUtils::_getLsbRelease("host");
+      $self->assert_deep_equals(\@expected, [@{$lsb}{"Distributor ID",
+                                                     "Release", "Codename"}]);
+      assertEq($class, getDistroInfo("host"));
+      unlink("$root/etc/os-release");
+    }
+  }
+
+  # The output of lsb_release has precedence, and is not converted.
+  $lsbRelease = q(printf 'Distributor ID:\tSUSE LINUX\n');
+  assertTrue(isSles("host"));
 }
 
 ######################################################################

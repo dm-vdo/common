@@ -182,8 +182,23 @@ sub _getLsbRelease {
     # Cached for fast access in "checkServer".
     $stdout = $localLSBReleaseInfo;
   } else {
-    $stdout = assertQuietCommand($host, 'lsb_release -irc')->{stdout};
+    # Read os-release if there is no lsb_release. Fedora can have the edition
+    # there in place of the codename, so look at redhat-release first.
+    my $command = 'lsb_release -irc || (cat /etc/redhat-release;'
+                    . ' cat /etc/os-release || cat /usr/lib/os-release)';
+    $stdout = assertQuietCommand($host, $command)->{stdout};
     $stdout =~ tr/\t/ /;
+    if ($stdout =~ /^NAME=/m) {
+      $stdout =~ s/\\(.)/$1/g;
+      my %os = (VERSION_ID => "n/a",
+                $stdout =~ /^(\w+)=["']?(.*?)["']?\s*$/mg);
+      my ($codename) = grep { $_ } ($os{VERSION_CODENAME},
+                                    $stdout =~ /\((.+?)\)/, "n/a");
+      $os{NAME} =~ s{ (GNU/)?Linux| }{}g;
+      $codename =~ s/ //g;
+      $stdout = "Distributor ID: $os{NAME}\nRelease: $os{VERSION_ID}\n"
+                . "Codename: $codename\n";
+    }
     if ($host eq 'localhost') {
       $localLSBReleaseInfo = $stdout;
     }
